@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AtalayaCoin
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+data/
+.claude/settings.local.json

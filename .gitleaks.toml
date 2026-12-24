@@ -1,0 +1,11 @@
+title = "AtalayaCoin"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "binance-api-key"
+description = "Clave de Binance: 64 letras o números"
+regex = '''(?i)(?:binance|mbx)[\w.\- ]{0,30}["']?\s*(?:[:=][\w\s|.\[\]]{0,40}){1,2}\(?["']?([a-z0-9]{64})\b'''
+secretGroup = 1
+keywords = ["binance", "mbx"]

@@ -1,0 +1,54 @@
+"""App de FastAPI. Recibe sus dependencias ya construidas."""
+
+from collections.abc import Mapping
+from typing import Literal
+
+from fastapi import FastAPI, Request, Response, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from atalayacoin.api.middleware import LogRequests, RequireToken
+from atalayacoin.api.settings import settings_router
+from atalayacoin.application.health import Probe, check_health
+from atalayacoin.domain.ports.clock import Clock
+from atalayacoin.domain.ports.settings_repository import SettingsRepository
+from atalayacoin.domain.trading.settings import InvalidSettingsError
+
+HEALTH_PATH = "/health"
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok", "error"]
+    components: dict[str, Literal["ok", "error"]]
+
+
+def create_app(
+    *,
+    api_token: str,
+    probes: Mapping[str, Probe],
+    settings_repository: SettingsRepository,
+    clock: Clock,
+) -> FastAPI:
+    # Las páginas /docs y /redoc no pueden enviar el token; queda /openapi.json, protegido.
+    app = FastAPI(title="AtalayaCoin", docs_url=None, redoc_url=None)
+
+    # El último en agregarse es el primero en ejecutarse.
+    app.add_middleware(RequireToken, token=api_token, public_paths={HEALTH_PATH})
+    app.add_middleware(LogRequests, quiet_paths={HEALTH_PATH})
+
+    @app.exception_handler(InvalidSettingsError)
+    def invalid_settings(_request: Request, error: InvalidSettingsError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+    @app.get(HEALTH_PATH, responses={status.HTTP_503_SERVICE_UNAVAILABLE: {}})
+    def health(response: Response) -> HealthResponse:
+        report = check_health(probes)
+        if not report.healthy:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return HealthResponse(
+            status="ok" if report.healthy else "error",
+            components={name: "ok" if ok else "error" for name, ok in report.components.items()},
+        )
+
+    app.include_router(settings_router(settings_repository, clock))
+    return app
