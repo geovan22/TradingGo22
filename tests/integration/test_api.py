@@ -8,13 +8,17 @@ from sqlalchemy import create_engine
 from starlette.websockets import WebSocketDisconnect
 
 from atalayacoin.api.app import create_app
+from atalayacoin.application.candle_updates import CandleUpdates
 from atalayacoin.application.health import Probe
 from atalayacoin.application.symbols import SymbolCatalog
+from atalayacoin.application.watch import WatchList
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
 from atalayacoin.infrastructure.persistence.symbol_repository import SqlSymbolRepository
+from atalayacoin.infrastructure.persistence.watch_repository import SqlWatchRepository
 from tests.conftest import API_TOKEN
+from tests.fakes import FakeSync
 
 AUTH = {"Authorization": f"Bearer {API_TOKEN}"}
 
@@ -31,6 +35,7 @@ def build(*, token: str = API_TOKEN, probe: Probe = lambda: None) -> FastAPI:
         probes={"database": probe},
         settings_repository=repository,
         catalog=catalog,
+        watch_list=WatchList(catalog, SqlWatchRepository(engine), CandleUpdates(FakeSync())),
         clock=clock,
     )
 
@@ -82,7 +87,16 @@ def test_health_reports_a_failure_without_details() -> None:
 )
 @pytest.mark.parametrize(
     "path",
-    ["/openapi.json", "/settings", "/symbols", "/no-existe", "/health/", "/health/x", "//health"],
+    [
+        "/openapi.json",
+        "/settings",
+        "/symbols",
+        "/watch-configs",
+        "/no-existe",
+        "/health/",
+        "/health/x",
+        "//health",
+    ],
 )
 def test_everything_else_needs_the_token(
     client: TestClient, path: str, headers: dict[str, str]

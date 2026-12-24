@@ -1,18 +1,12 @@
 """Las criptos disponibles, desde la ruta hasta la base de datos y Binance."""
 
-import json
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
-import httpx2
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
@@ -20,75 +14,14 @@ from atalayacoin import main
 from atalayacoin.application.symbols import OPERATING_SYMBOLS, SymbolCatalog
 from atalayacoin.domain.market.symbol import Symbol
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
-from atalayacoin.infrastructure.config import load_settings
-from atalayacoin.infrastructure.persistence.database import build_engine
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
 from atalayacoin.infrastructure.persistence.symbol_repository import SqlSymbolRepository
-from tests.conftest import API_TOKEN
-from tests.fakes import FIXTURES, RECORDED_AT, FakeBinance, MovableClock
-
-ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
-BITCOIN, DOGE = json.loads((FIXTURES / "exchange_info.json").read_text())["symbols"]
-TICKERS = json.loads((FIXTURES / "ticker_24hr_mini.json").read_text())
-
-
-class FakeMarket(FakeBinance):
-    """Los seis pares, con los filtros grabados de BTC, salvo DOGE, que tiene los suyos."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.pairs = {name: BITCOIN | {"symbol": name} for name in OPERATING_SYMBOLS}
-        self.pairs["DOGEUSDT"] = DOGE
-        self.tickers = {raw["symbol"]: raw for raw in TICKERS}
-        self.answer = self.respond
-
-    def respond(self, request: httpx2.Request) -> httpx2.Response:
-        names = json.loads(request.url.params["symbols"])
-        if request.url.path.endswith("exchangeInfo"):
-            return self.reply({"symbols": [self.pairs[name] for name in names]})
-        return self.reply([self.tickers[name] for name in names])
-
-    def times_asked(self, path: str) -> int:
-        return sum(request.url.path.endswith(path) for request in self.requests)
-
-
-@pytest.fixture
-def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Engine]:
-    url = f"sqlite:///{(tmp_path / 'app.db').as_posix()}"
-    monkeypatch.setenv("DATABASE_URL", url)
-    command.upgrade(Config(ALEMBIC_INI), "head")
-    engine = build_engine(url)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def binance() -> FakeMarket:
-    return FakeMarket()
-
-
-@pytest.fixture
-def clock() -> MovableClock:
-    return MovableClock()
-
-
-@pytest.fixture
-def market(binance: FakeMarket, clock: MovableClock) -> Iterator[BinanceMarketData]:
-    market = BinanceMarketData(clock, httpx2.MockTransport(binance.handle))
-    yield market
-    market.close()
+from tests.fakes import BITCOIN, RECORDED_AT, TICKERS, FakeMarket, MovableClock
 
 
 @pytest.fixture
 def catalog(engine: Engine, market: BinanceMarketData, clock: MovableClock) -> SymbolCatalog:
     return SymbolCatalog(market, SqlSymbolRepository(engine), SqlSettingsRepository(engine), clock)
-
-
-@pytest.fixture
-def client(engine: Engine, market: BinanceMarketData) -> Iterator[TestClient]:
-    app = main.build_app(load_settings(), engine, market)
-    with TestClient(app, headers={"Authorization": f"Bearer {API_TOKEN}"}) as client:
-        yield client
 
 
 def available(client: TestClient) -> dict[str, Any]:

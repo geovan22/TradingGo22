@@ -13,8 +13,11 @@ from pydantic import BaseModel
 from atalayacoin.api.middleware import LogRequests, RequireToken
 from atalayacoin.api.settings import settings_router
 from atalayacoin.api.symbols import symbols_router
+from atalayacoin.api.watch import watch_router
 from atalayacoin.application.health import Probe, check_health
 from atalayacoin.application.symbols import SymbolCatalog
+from atalayacoin.application.watch import WatchList
+from atalayacoin.domain.market.watch import InvalidWatchError
 from atalayacoin.domain.ports.clock import Clock
 from atalayacoin.domain.ports.market_data import MarketDataError
 from atalayacoin.domain.ports.settings_repository import SettingsRepository
@@ -36,6 +39,7 @@ def create_app(
     probes: Mapping[str, Probe],
     settings_repository: SettingsRepository,
     catalog: SymbolCatalog,
+    watch_list: WatchList,
     clock: Clock,
 ) -> FastAPI:
     # Las páginas /docs y /redoc no pueden enviar el token; queda /openapi.json, protegido.
@@ -46,7 +50,8 @@ def create_app(
     app.add_middleware(LogRequests, quiet_paths={HEALTH_PATH})
 
     @app.exception_handler(InvalidSettingsError)
-    def invalid_settings(_request: Request, error: InvalidSettingsError) -> JSONResponse:
+    @app.exception_handler(InvalidWatchError)
+    def not_allowed(_request: Request, error: ValueError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     @app.exception_handler(MarketDataError)
@@ -78,4 +83,5 @@ def create_app(
 
     app.include_router(settings_router(settings_repository, clock))
     app.include_router(symbols_router(catalog))
+    app.include_router(watch_router(watch_list))
     return app

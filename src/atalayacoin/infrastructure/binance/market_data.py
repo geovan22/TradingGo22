@@ -14,7 +14,11 @@ from atalayacoin.domain.market.candle import Candle
 from atalayacoin.domain.market.symbol import Symbol, SymbolFilters
 from atalayacoin.domain.market.timeframe import EPOCH, Timeframe
 from atalayacoin.domain.ports.clock import Clock
-from atalayacoin.domain.ports.market_data import MarketDataError, RateLimitedError
+from atalayacoin.domain.ports.market_data import (
+    MarketDataError,
+    RateLimitedError,
+    UnknownSymbolError,
+)
 from atalayacoin.infrastructure.binance.klines import (
     MILLISECOND,
     UNEXPECTED,
@@ -25,6 +29,7 @@ from atalayacoin.infrastructure.binance.klines import (
 BASE_URL = "https://data-api.binance.vision/api/v3/"
 PAGE_SIZE = 1000  # el máximo que admite Binance
 DEFAULT_WAIT_SECONDS = 60
+UNKNOWN_SYMBOL = ('"code":-1121', '"code":-1100')  # no existe, o tiene caracteres no válidos
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +125,8 @@ class BinanceMarketData:
             raise RateLimitedError(self._blocked_until)
         if response.status_code == 451:
             raise MarketDataError("Binance no atiende desde esta ubicación (451)")
+        if response.status_code == 400 and any(code in response.text for code in UNKNOWN_SYMBOL):
+            raise UnknownSymbolError(f"Binance no tiene ese par: {response.text[:200]}")
         if response.status_code != 200:
             raise MarketDataError(
                 f"Binance respondió {response.status_code}: {response.text[:200]}"

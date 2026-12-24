@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from atalayacoin import main
+from atalayacoin.application.candle_updates import CandleUpdates
 from atalayacoin.domain.trading.settings import OperatingSettings
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
@@ -84,11 +85,11 @@ def test_main_explains_that_the_database_is_newer_than_the_code(
     assert served == []
 
 
-def test_health_fails_if_nothing_responds(tmp_path: Path) -> None:
+def test_health_fails_if_nothing_responds(tmp_path: Path, updates: CandleUpdates) -> None:
     engine = build_engine(f"sqlite:///{tmp_path.as_posix()}")  # una carpeta, no un archivo
     market_data = BinanceMarketData(SystemClock())  # sin red en las pruebas
 
-    with TestClient(main.build_app(load_settings(), engine, market_data)) as client:
+    with TestClient(main.build_app(load_settings(), engine, market_data, updates)) as client:
         response = client.get("/health")
 
     assert response.status_code == 503

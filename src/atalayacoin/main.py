@@ -9,15 +9,21 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, make_url
 
 from atalayacoin.api.app import create_app
+from atalayacoin.application.candle_updates import CandleUpdates
+from atalayacoin.application.candles import CandleSync
 from atalayacoin.application.symbols import SymbolCatalog
+from atalayacoin.application.watch import WatchList
 from atalayacoin.domain.ports.market_data import MarketData, MarketDataError
 from atalayacoin.domain.trading.settings import InvalidSettingsError, OperatingSettings
+from atalayacoin.infrastructure.binance.archive import BinanceArchive
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.config import Settings, load_settings
+from atalayacoin.infrastructure.persistence.candle_repository import ParquetCandleRepository
 from atalayacoin.infrastructure.persistence.database import build_engine, migration_problem, ping
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
 from atalayacoin.infrastructure.persistence.symbol_repository import SqlSymbolRepository
+from atalayacoin.infrastructure.persistence.watch_repository import SqlWatchRepository
 from atalayacoin.infrastructure.structured_logging import configure_logging
 
 PORT = 8000
@@ -31,12 +37,19 @@ def build_catalog(engine: Engine, market_data: MarketData) -> SymbolCatalog:
     )
 
 
-def build_app(settings: Settings, engine: Engine, market_data: MarketData) -> FastAPI:
+def build_watch_list(engine: Engine, market_data: MarketData, updates: CandleUpdates) -> WatchList:
+    return WatchList(build_catalog(engine, market_data), SqlWatchRepository(engine), updates)
+
+
+def build_app(
+    settings: Settings, engine: Engine, market_data: MarketData, updates: CandleUpdates
+) -> FastAPI:
     return create_app(
         api_token=settings.api_token.get_secret_value(),
         probes={"database": partial(ping, engine), "binance": market_data.ping},
         settings_repository=SqlSettingsRepository(engine),
         catalog=build_catalog(engine, market_data),
+        watch_list=build_watch_list(engine, market_data, updates),
         clock=SystemClock(),
     )
 
@@ -93,12 +106,15 @@ def main() -> None:
 
     configure_logging(settings.secret_values())
     engine = build_engine(settings.database_url.get_secret_value())
-    market_data = BinanceMarketData(SystemClock())
+    clock = SystemClock()
+    archive, market_data = BinanceArchive(), BinanceMarketData(clock)
+    updates = CandleUpdates(CandleSync(archive, market_data, ParquetCandleRepository(), clock))
     try:
         log_startup(settings, load_operating_settings(engine))
         refresh_filters(build_catalog(engine, market_data))
+        build_watch_list(engine, market_data, updates).update_candles()
         uvicorn.run(
-            build_app(settings, engine, market_data),
+            build_app(settings, engine, market_data, updates),
             host=settings.bind_host,
             port=PORT,
             log_config=None,  # uvicorn usa el log de la app, que oculta las claves
@@ -106,5 +122,7 @@ def main() -> None:
             server_header=False,
         )
     finally:
+        updates.close()  # antes que las conexiones que usa
+        archive.close()
         market_data.close()
         engine.dispose()

@@ -12,6 +12,10 @@ class MarketDataError(Exception):
     """No se pudieron obtener los datos, o no son de fiar."""
 
 
+class UnknownSymbolError(MarketDataError):
+    """El exchange no tiene alguno de los pares pedidos."""
+
+
 class RateLimitedError(MarketDataError):
     """El exchange pidió esperar. Hasta `until` no se le envía nada más."""
 

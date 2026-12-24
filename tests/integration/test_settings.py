@@ -1,16 +1,12 @@
 """La configuración de operación, desde la ruta hasta la base de datos."""
 
-from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import IntegrityError
@@ -18,35 +14,11 @@ from sqlalchemy.orm import Session
 
 from atalayacoin.domain.trading.mode import Autonomy
 from atalayacoin.domain.trading.settings import OperatingSettings
-from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
-from atalayacoin.infrastructure.clock import SystemClock
-from atalayacoin.infrastructure.config import load_settings
-from atalayacoin.infrastructure.persistence.database import build_engine
 from atalayacoin.infrastructure.persistence.models import AuditLog
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
-from atalayacoin.main import build_app, load_operating_settings
-from tests.conftest import API_TOKEN
+from atalayacoin.main import load_operating_settings
 
-ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
 NOW = datetime(2026, 12, 24, 6, 0, tzinfo=UTC)
-
-
-@pytest.fixture
-def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Engine]:
-    url = f"sqlite:///{(tmp_path / 'app.db').as_posix()}"
-    monkeypatch.setenv("DATABASE_URL", url)
-    command.upgrade(Config(ALEMBIC_INI), "head")
-    engine = build_engine(url)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def client(engine: Engine) -> Iterator[TestClient]:
-    app = build_app(load_settings(), engine, BinanceMarketData(SystemClock()))
-    headers = {"Authorization": f"Bearer {API_TOKEN}"}
-    with TestClient(app, headers=headers, raise_server_exceptions=False) as client:
-        yield client
 
 
 def audit(engine: Engine) -> list[AuditLog]:

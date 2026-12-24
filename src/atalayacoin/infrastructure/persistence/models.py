@@ -7,7 +7,15 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from sqlalchemy import JSON, BigInteger, CheckConstraint, MetaData, String
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    MetaData,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from atalayacoin.infrastructure.persistence.types import ExactDecimal, StrictBoolean, UtcDateTime
@@ -68,6 +76,19 @@ class SymbolRow(Base):
     sell_price_up: Mapped[Decimal]
     max_stop_orders: Mapped[int]
     updated_at: Mapped[datetime]
+
+
+class WatchConfigRow(Base):
+    """Criptos que se siguen. Los campos son los de `WatchConfig`."""
+
+    __tablename__ = "watch_configs"
+    __table_args__ = (UniqueConstraint("symbol", "timeframe", "purpose"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("symbols.name"))
+    timeframe: Mapped[str] = mapped_column(String(8))
+    purpose: Mapped[str] = mapped_column(String(16))
+    active: Mapped[bool]
 
 
 class AuditLog(Base):

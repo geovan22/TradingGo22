@@ -149,7 +149,7 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 |---|---|
 | `symbols` | Pares y filtros del exchange |
 | `operating_settings` | Una fila con la configuración de operación (sección 7) |
-| `watch_configs` | Par, temporalidad, estrategia, riesgo, y si se usa para operar, entrenar o sombra |
+| `watch_configs` | Par, temporalidad, si está activa y para qué: `trading` (operar) o `training` (entrenar y sombra). La estrategia y el riesgo se agregan en la fase que los use |
 | `strategies`, `strategy_versions` | Perfil, copia exacta de la configuración y versión |
 | `signals` | Señal, grupo, confluencia, estado de mercado, razones, vetos y versión de estrategia |
 | `order_lists`, `orders`, `fills` | Lo enviado y lo ejecutado, con comisión y moneda |
@@ -170,7 +170,7 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 | `GET /health` | Estado de la app, base de datos y Binance. Responde 503 si algo falla |
 | `GET, PATCH /settings` | Ver y cambiar la configuración de operación. Solo cambia lo que se envía |
 | `GET /symbols` | Criptos para operar, con volumen, orden mínima, capital necesario y problemas. Responde 503 si Binance no contesta |
-| `GET, POST, PATCH /watch-configs` | Elegir criptos, temporalidad y estrategia |
+| `GET, POST /watch-configs`, `PATCH /watch-configs/{id}` | Activar criptos en una temporalidad, desactivarlas y ver cómo va su historial |
 | `GET /candles` | Velas con indicadores |
 | `GET /analysis` | Confluencia, estado de mercado y razones de una cripto |
 | `GET, POST, PATCH /strategies` | Ver, clonar y editar perfiles |
@@ -185,6 +185,16 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 | `POST /kill-switch` | Botón de parada |
 
 Los trabajos largos devuelven un identificador y se consultan después. Todas las rutas, salvo `/health`, piden la cabecera `Authorization: Bearer <API_TOKEN>`. Lo exige un middleware, así que una ruta nueva nace protegida.
+
+### Criptos que se siguen
+
+- **Para operar** (`trading`): solo las seis de la lista, y sin `problems` en `/symbols`. Si una no cumple, no se activa ninguna de las pedidas.
+- **Para entrenar y sombra** (`training`): cualquier par de Binance contra USDT. No depende del capital.
+- La misma cripto puede estar en varias temporalidades y con los dos fines a la vez.
+- Al activar, la app responde enseguida y descarga el historial después. `candles.state` dice cómo va: `waiting`, `updating`, `ready` o `failed`, con su motivo. Para reintentar, se vuelve a activar.
+- Al arrancar, la app pone al día las velas de todas las activas. Desactivar no borra velas.
+
+Lista de entrenamiento: BTC, ETH, SOL, BNB, AVAX, XRP, DOGE, ADA, ARB, LINK, INJ, NEAR, WLD, SUI, PEPE, GALA, LTC, TRX, BCH y UNI.
 
 ## 5. Interfaz
 
@@ -310,10 +320,12 @@ Se cambia con `PATCH /settings` y, desde la fase 1, en la pantalla de Ajustes. C
 | 2026-12-24 | Una vela se da por cerrada 2 segundos después de su cierre, según la hora más atrasada entre el equipo y Binance. Así un reloj adelantado no cuela la vela en formación |
 | 2026-12-24 | Una respuesta de Binance con velas repetidas, desordenadas o con valores imposibles se rechaza entera |
 | 2026-12-24 | Los filtros se piden solo para los pares elegidos: la lista completa pesa 18 MB |
-| 2026-12-24 | Un archivo masivo que no coincide con su SHA-256, o con velas imposibles, se descarta y ese mes se pide a la API |
+| 2026-12-24 | Un archivo masivo que no coincide con su SHA-256, o con velas imposibles, se descarta y ese mes se pide a la API. Ocurre: el de AVAX en `4h` de mayo de 2026 trae una vela repetida |
 | 2026-12-24 | Los huecos no se guardan: se calculan con las velas guardadas y se vuelven a pedir en cada sincronización |
 | 2026-12-24 | Los meses se descargan de 8 en 8: un par pasa de 47 a 5 segundos |
 | 2026-12-24 | Volumen suficiente para operar: 10 millones de USDT en 24 horas. Ese día, la menor de las seis criptos (DOGE) movió 36 millones |
 | 2026-12-24 | Los filtros se renuevan al usarlos si tienen un día o más, sin tarea programada. Si Binance no responde, no se usan los viejos |
+| 2026-12-24 | La lista de entrenamiento son las 20 criptos con más volumen en diciembre de 2023, cuando empieza el historial, que hoy mueven 5 millones de USDT diarios o más. Sin monedas estables. Elegir por el volumen de hoy favorecería a las que subieron; aun así faltan las que desaparecieron, que se agregan en la fase 5 |
+| 2026-12-24 | Las velas se descargan en un hilo de la app, un par a la vez. El estado vive en memoria: al arrancar se vuelve a comprobar todo |
 
 **Pendiente:** servidor (región permitida por Binance, IP fija y sin suspensión por inactividad) y su base de datos. Al cambiar de base hay que instalar su controlador (`uv add "psycopg[binary]"` para PostgreSQL). Alembic crea las tablas; los datos ya guardados hay que copiarlos.

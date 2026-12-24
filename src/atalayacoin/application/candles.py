@@ -1,5 +1,6 @@
 """Caso de uso: tener al día el historial de velas de un par."""
 
+import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -15,6 +16,8 @@ from atalayacoin.domain.ports.market_data import MarketData
 
 HISTORY_YEARS = 3
 MONTHS_AT_ONCE = 8  # casi todo el tiempo se va en esperar a la red
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -44,6 +47,8 @@ class CandleSync:
 
     def run(self, symbol: str, timeframe: Timeframe) -> SyncReport:
         """Pide solo lo que falta. Si se interrumpe, la próxima vez sigue donde quedó."""
+        pair = {"symbol": symbol, "timeframe": timeframe}
+        logger.info("Buscando velas", extra=pair)
         end = timeframe.closed_until(self._clock.now())
         start = _month_start(end).replace(year=end.year - HISTORY_YEARS)
 
@@ -57,13 +62,25 @@ class CandleSync:
                     self._repository.save(symbol, timeframe, candles)
 
         after = self._repository.open_times(symbol, timeframe, start, end)
-        return SyncReport(
+        report = SyncReport(
             added=len(after) - len(before),
             total=len(after),
             first=after[0] if after else None,
             last=after[-1] if after else None,
             gaps=find_gaps(after, timeframe, after[0], end) if after else [],
         )
+        logger.info(
+            "Velas al día",
+            extra=pair
+            | {
+                "added": report.added,
+                "total": report.total,
+                "first": report.first,
+                "last": report.last,
+                "gaps": [f"{gap.start} a {gap.end}" for gap in report.gaps],
+            },
+        )
+        return report
 
     def _fetch(self, symbol: str, timeframe: Timeframe, piece: Gap) -> list[Candle]:
         """Un mes entero sale de los archivos. Lo que no esté en ellos, de la API."""

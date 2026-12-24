@@ -56,6 +56,32 @@ Con `$headers` como arriba. Una cripto con `problems` vacío se puede operar:
   Format-Table name, daily_volume_usdt, min_order_usdt, capital_needed_usdt, problems
 ```
 
+## Elegir criptos
+
+Al activarlas se descarga su historial, y al arrancar la app se pone al día:
+
+```powershell
+$url = 'http://127.0.0.1:8000/watch-configs'
+
+# Para operar: elegir criptos y temporalidad (15m, 1h, 4h o 1d)
+$body = @{ symbols = 'BTCUSDT', 'ETHUSDT', 'SOLUSDT'; timeframe = '4h' } | ConvertTo-Json
+$null = Invoke-RestMethod $url -Headers $headers -Method Post -ContentType 'application/json' -Body $body
+
+# Para entrenar: la lista de 20
+$names = 'BTC ETH SOL BNB AVAX XRP DOGE ADA ARB LINK INJ NEAR WLD SUI PEPE GALA LTC TRX BCH UNI'
+$symbols = $names -split ' ' | ForEach-Object { $_ + 'USDT' }
+$body = @{ symbols = $symbols; timeframe = '4h'; purpose = 'training' } | ConvertTo-Json
+$null = Invoke-RestMethod $url -Headers $headers -Method Post -ContentType 'application/json' -Body $body
+
+# Ver cómo van
+(Invoke-RestMethod $url -Headers $headers) | Format-Table id, symbol, timeframe, purpose, active,
+  @{ n = 'state'; e = { $_.candles.state } }, @{ n = 'total'; e = { $_.candles.total } },
+  @{ n = 'gaps'; e = { $_.candles.gaps.Count } }
+
+# Desactivar una, con su id
+$null = Invoke-RestMethod "$url/1" -Headers $headers -Method Patch -ContentType 'application/json' -Body '{"active": false}'
+```
+
 ## Comprobar
 
 ```bash

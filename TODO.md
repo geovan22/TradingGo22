@@ -37,11 +37,11 @@ Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis e
 - [x] Actualizar solo velas nuevas y cerradas
 - [x] Detectar velas faltantes, duplicadas o con valores imposibles
 - [x] Leer los filtros de cada par desde `exchangeInfo`, guardarlos y actualizarlos cada día
-- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. `/settings` y los pares ya lo evitan escribiendo antes de leer; falta hacerlo al guardar las criptos activas
+- [x] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. Se evita escribiendo antes de leer, en todos los repositorios
 - [x] Endpoint de criptos disponibles, con volumen, mínimo y capital necesario
-- [ ] Activar o desactivar una o varias criptos; al activar una, descargar su historial
-- [ ] Lista aparte de unas 20 criptos para entrenar, con 3 años de historial si existe
-- [ ] Selección de temporalidad: 15m, 1h, 4h y 1d
+- [x] Activar o desactivar una o varias criptos; al activar una, descargar su historial
+- [x] Lista aparte de unas 20 criptos para entrenar, con 3 años de historial si existe
+- [x] Selección de temporalidad: 15m, 1h, 4h y 1d
 - [ ] Crear los estilos, la navegación y los componentes base, desde cero
 - [ ] Pantalla de Análisis, versión básica: elegir criptos y temporalidad, y ver el gráfico de velas
 - [ ] Pantalla de Ajustes, versión básica: capital, valor máximo por orden, riesgo y autonomía

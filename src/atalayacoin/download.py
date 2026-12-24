@@ -24,25 +24,14 @@ def download(sync: CandleSync, symbols: Sequence[str], timeframe: Timeframe) -> 
     """Un par que falla no detiene a los demás. Devuelve si todos quedaron al día."""
     complete = True
     for symbol in symbols:
-        pair = {"symbol": symbol, "timeframe": timeframe}
-        logger.info("Buscando velas", extra=pair)
         try:
-            report = sync.run(symbol, timeframe)
+            sync.run(symbol, timeframe)
         except (MarketDataError, CandleStorageError, ValueError) as error:
-            logger.error("No se pudo completar", extra=pair | {"reason": str(error)})
+            logger.error(
+                "No se pudo completar",
+                extra={"symbol": symbol, "timeframe": timeframe, "reason": str(error)},
+            )
             complete = False
-            continue
-        logger.info(
-            "Velas al día",
-            extra=pair
-            | {
-                "added": report.added,
-                "total": report.total,
-                "first": report.first,
-                "last": report.last,
-                "gaps": [f"{gap.start} a {gap.end}" for gap in report.gaps],
-            },
-        )
     return complete
 
 
