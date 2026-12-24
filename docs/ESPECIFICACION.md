@@ -186,6 +186,12 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 
 Los trabajos largos devuelven un identificador y se consultan después. Todas las rutas, salvo `/health`, piden la cabecera `Authorization: Bearer <API_TOKEN>`. Lo exige un middleware, así que una ruta nueva nace protegida.
 
+**Las pantallas** usan una sesión, porque el navegador no puede enviar esa cabecera. En `/login` se escribe el `API_TOKEN` una vez y queda una cookie firmada durante 30 días:
+
+- Solo abre las pantallas. La API sigue pidiendo el token.
+- Ninguna otra página web puede usarla (`SameSite=Strict`), tampoco por WebSocket.
+- No contiene el token. Al cambiar el token, deja de servir.
+
 ### Criptos que se siguen
 
 - **Para operar** (`trading`): solo las seis de la lista, y sin `problems` en `/symbols`. Si una no cumple, no se activa ninguna de las pedidas.
@@ -202,7 +208,8 @@ Se construye desde cero con NiceGUI.
 
 - Cada pantalla se conecta a los casos de uso de `application/`.
 - Diseño pensado primero para el móvil: tema oscuro y navegación inferior.
-- Gráfico de velas con `ui.echart`, con zoom táctil e indicadores superpuestos.
+- Gráfico de velas con `ui.echart`, con zoom táctil e indicadores superpuestos. La vela que sube va hueca y la que baja, rellena, para no depender del verde y el rojo.
+- Los montos se escriben como texto, con punto decimal. Con coma se rechazan: `1,500` podría ser mil quinientos o uno y medio.
 - Botón de parada visible en todas las pantallas.
 - El modo activo (`demo` o `live`) se ve siempre, con una franja roja en `live`.
 
@@ -326,6 +333,7 @@ Se cambia con `PATCH /settings` y, desde la fase 1, en la pantalla de Ajustes. C
 | 2026-12-24 | Volumen suficiente para operar: 10 millones de USDT en 24 horas. Ese día, la menor de las seis criptos (DOGE) movió 36 millones |
 | 2026-12-24 | Los filtros se renuevan al usarlos si tienen un día o más, sin tarea programada. Si Binance no responde, no se usan los viejos |
 | 2026-12-24 | La lista de entrenamiento son las 20 criptos con más volumen en diciembre de 2023, cuando empieza el historial, que hoy mueven 5 millones de USDT diarios o más. Sin monedas estables. Elegir por el volumen de hoy favorecería a las que subieron; aun así faltan las que desaparecieron, que se agregan en la fase 5 |
+| 2026-12-24 | Se entra a las pantallas con el mismo `API_TOKEN`, sin usuarios ni otra contraseña |
 | 2026-12-24 | Las velas se descargan en un hilo de la app, un par a la vez. El estado vive en memoria: al arrancar se vuelve a comprobar todo |
 
 **Pendiente:** servidor (región permitida por Binance, IP fija y sin suspensión por inactividad) y su base de datos. Al cambiar de base hay que instalar su controlador (`uv add "psycopg[binary]"` para PostgreSQL). Alembic crea las tablas; los datos ya guardados hay que copiarlos.

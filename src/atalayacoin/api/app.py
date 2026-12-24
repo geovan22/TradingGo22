@@ -2,7 +2,7 @@
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response, status
@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from atalayacoin.api.login import LOGIN_PATH, LOGOUT_PATH, Sessions, login_router
 from atalayacoin.api.middleware import LogRequests, RequireToken
 from atalayacoin.api.settings import settings_router
 from atalayacoin.api.symbols import symbols_router
@@ -41,12 +42,21 @@ def create_app(
     catalog: SymbolCatalog,
     watch_list: WatchList,
     clock: Clock,
+    screens: Collection[str] = (),
 ) -> FastAPI:
+    """`screens` son las páginas a las que se entra con la sesión del navegador."""
     # Las páginas /docs y /redoc no pueden enviar el token; queda /openapi.json, protegido.
     app = FastAPI(title="AtalayaCoin", docs_url=None, redoc_url=None)
 
     # El último en agregarse es el primero en ejecutarse.
-    app.add_middleware(RequireToken, token=api_token, public_paths={HEALTH_PATH})
+    sessions = Sessions(api_token, clock)
+    app.add_middleware(
+        RequireToken,
+        token=api_token,
+        public_paths={HEALTH_PATH, LOGIN_PATH, LOGOUT_PATH},
+        screens=screens,
+        sessions=sessions,
+    )
     app.add_middleware(LogRequests, quiet_paths={HEALTH_PATH})
 
     @app.exception_handler(InvalidSettingsError)
@@ -81,6 +91,7 @@ def create_app(
             components={name: "ok" if ok else "error" for name, ok in report.components.items()},
         )
 
+    app.include_router(login_router(api_token, sessions))
     app.include_router(settings_router(settings_repository, clock))
     app.include_router(symbols_router(catalog))
     app.include_router(watch_router(watch_list))

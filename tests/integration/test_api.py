@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 
 import pytest
 from fastapi import FastAPI, WebSocket
@@ -12,6 +12,7 @@ from atalayacoin.application.candle_updates import CandleUpdates
 from atalayacoin.application.health import Probe
 from atalayacoin.application.symbols import SymbolCatalog
 from atalayacoin.application.watch import WatchList
+from atalayacoin.domain.ports.clock import Clock
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
@@ -23,9 +24,15 @@ from tests.fakes import FakeSync
 AUTH = {"Authorization": f"Bearer {API_TOKEN}"}
 
 
-def build(*, token: str = API_TOKEN, probe: Probe = lambda: None) -> FastAPI:
+def build(
+    *,
+    token: str = API_TOKEN,
+    probe: Probe = lambda: None,
+    clock: Clock | None = None,
+    screens: Collection[str] = (),
+) -> FastAPI:
     # Estas pruebas no usan la base de datos ni Binance.
-    engine, clock = create_engine("sqlite://"), SystemClock()
+    engine, clock = create_engine("sqlite://"), clock or SystemClock()
     repository = SqlSettingsRepository(engine)
     catalog = SymbolCatalog(
         BinanceMarketData(clock), SqlSymbolRepository(engine), repository, clock
@@ -37,6 +44,7 @@ def build(*, token: str = API_TOKEN, probe: Probe = lambda: None) -> FastAPI:
         catalog=catalog,
         watch_list=WatchList(catalog, SqlWatchRepository(engine), CandleUpdates(FakeSync())),
         clock=clock,
+        screens=screens,
     )
 
 

@@ -42,10 +42,10 @@ Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis e
 - [x] Activar o desactivar una o varias criptos; al activar una, descargar su historial
 - [x] Lista aparte de unas 20 criptos para entrenar, con 3 años de historial si existe
 - [x] Selección de temporalidad: 15m, 1h, 4h y 1d
-- [ ] Crear los estilos, la navegación y los componentes base, desde cero
-- [ ] Pantalla de Análisis, versión básica: elegir criptos y temporalidad, y ver el gráfico de velas
-- [ ] Pantalla de Ajustes, versión básica: capital, valor máximo por orden, riesgo y autonomía
-- [ ] Modo activo y botón de parada, siempre visibles
+- [x] Crear los estilos, la navegación y los componentes base, desde cero
+- [x] Pantalla de Análisis, versión básica: elegir criptos y temporalidad, y ver el gráfico de velas
+- [x] Pantalla de Ajustes, versión básica: capital, valor máximo por orden, riesgo y autonomía
+- [ ] Modo activo (hecho) y botón de parada, siempre visibles
 - [ ] Probar las pantallas en el móvil
 
 **Listo cuando:** eliges 3 criptos y una temporalidad, y ves 2 años de velas sin huecos sin explicar.

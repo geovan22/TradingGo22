@@ -18,7 +18,7 @@ Copiar `.env.example` a `.env` y completar `API_TOKEN`. El archivo `.env` nunca 
 
 ```bash
 uv run alembic upgrade head    # crea o actualiza la base de datos
-uv run python -m atalayacoin   # http://127.0.0.1:8000/health
+uv run python -m atalayacoin   # http://127.0.0.1:8000
 ```
 
 Descargar 3 años de velas, o solo las nuevas si ya se descargaron. Se guardan en `data/candles`:
@@ -29,45 +29,26 @@ uv run python -m atalayacoin.download BTCUSDT ETHUSDT SOLUSDT --timeframe 4h
 
 Temporalidades: `15m`, `1h`, `4h` y `1d`. En `gaps` aparecen los huecos que Binance tampoco tiene.
 
-## Configurar
+Entrar en <http://127.0.0.1:8000> con el `API_TOKEN` del archivo `.env`. Para copiarlo sin mostrarlo, desde
+PowerShell:
 
-El capital, el riesgo y lo demás se guardan en la base de datos. Sin capital ni valor máximo por
-orden no se puede operar. Hasta que exista la pantalla de Ajustes, desde PowerShell y con la app
-abierta en otra ventana:
+```powershell
+(Select-String -Path .env -Pattern '^API_TOKEN=(.+)$').Matches[0].Groups[1].Value | Set-Clipboard
+```
+
+- **Ajustes:** capital, valor máximo por orden, riesgo y autonomía. Sin los dos montos no se puede operar.
+- **Análisis:** elegir criptos y temporalidad, y ver sus velas. Al activar una se descarga su historial, y al
+  arrancar la app se pone al día.
+
+## Lista para entrenar
+
+Todavía no tiene pantalla. Con la app abierta, desde PowerShell:
 
 ```powershell
 $token = (Select-String -Path .env -Pattern '^API_TOKEN=(.+)$').Matches[0].Groups[1].Value
 $headers = @{ Authorization = "Bearer $token" }
-
-# Ver
-Invoke-RestMethod http://127.0.0.1:8000/settings -Headers $headers
-
-# Cambiar: solo lo que se envía
-Invoke-RestMethod http://127.0.0.1:8000/settings -Headers $headers -Method Patch `
-  -ContentType 'application/json' -Body '{"risk_per_trade": "0.01"}'
-```
-
-## Ver las criptos disponibles
-
-Con `$headers` como arriba. Una cripto con `problems` vacío se puede operar:
-
-```powershell
-(Invoke-RestMethod http://127.0.0.1:8000/symbols -Headers $headers) |
-  Format-Table name, daily_volume_usdt, min_order_usdt, capital_needed_usdt, problems
-```
-
-## Elegir criptos
-
-Al activarlas se descarga su historial, y al arrancar la app se pone al día:
-
-```powershell
 $url = 'http://127.0.0.1:8000/watch-configs'
 
-# Para operar: elegir criptos y temporalidad (15m, 1h, 4h o 1d)
-$body = @{ symbols = 'BTCUSDT', 'ETHUSDT', 'SOLUSDT'; timeframe = '4h' } | ConvertTo-Json
-$null = Invoke-RestMethod $url -Headers $headers -Method Post -ContentType 'application/json' -Body $body
-
-# Para entrenar: la lista de 20
 $names = 'BTC ETH SOL BNB AVAX XRP DOGE ADA ARB LINK INJ NEAR WLD SUI PEPE GALA LTC TRX BCH UNI'
 $symbols = $names -split ' ' | ForEach-Object { $_ + 'USDT' }
 $body = @{ symbols = $symbols; timeframe = '4h'; purpose = 'training' } | ConvertTo-Json
@@ -75,11 +56,7 @@ $null = Invoke-RestMethod $url -Headers $headers -Method Post -ContentType 'appl
 
 # Ver cómo van
 (Invoke-RestMethod $url -Headers $headers) | Format-Table id, symbol, timeframe, purpose, active,
-  @{ n = 'state'; e = { $_.candles.state } }, @{ n = 'total'; e = { $_.candles.total } },
-  @{ n = 'gaps'; e = { $_.candles.gaps.Count } }
-
-# Desactivar una, con su id
-$null = Invoke-RestMethod "$url/1" -Headers $headers -Method Patch -ContentType 'application/json' -Body '{"active": false}'
+  @{ n = 'state'; e = { $_.candles.state } }, @{ n = 'total'; e = { $_.candles.total } }
 ```
 
 ## Comprobar

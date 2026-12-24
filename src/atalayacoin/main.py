@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, make_url
 
 from atalayacoin.api.app import create_app
+from atalayacoin.api.login import LOGOUT_PATH
 from atalayacoin.application.candle_updates import CandleUpdates
 from atalayacoin.application.candles import CandleSync
 from atalayacoin.application.symbols import SymbolCatalog
@@ -25,6 +26,8 @@ from atalayacoin.infrastructure.persistence.settings_repository import SqlSettin
 from atalayacoin.infrastructure.persistence.symbol_repository import SqlSymbolRepository
 from atalayacoin.infrastructure.persistence.watch_repository import SqlWatchRepository
 from atalayacoin.infrastructure.structured_logging import configure_logging
+from atalayacoin.ui.app import PATHS, add_ui
+from atalayacoin.ui.services import Services
 
 PORT = 8000
 
@@ -51,6 +54,7 @@ def build_app(
         catalog=build_catalog(engine, market_data),
         watch_list=build_watch_list(engine, market_data, updates),
         clock=SystemClock(),
+        screens=PATHS,
     )
 
 
@@ -108,18 +112,33 @@ def main() -> None:
     engine = build_engine(settings.database_url.get_secret_value())
     clock = SystemClock()
     archive, market_data = BinanceArchive(), BinanceMarketData(clock)
-    updates = CandleUpdates(CandleSync(archive, market_data, ParquetCandleRepository(), clock))
+    candles = ParquetCandleRepository()
+    updates = CandleUpdates(CandleSync(archive, market_data, candles, clock))
     try:
         log_startup(settings, load_operating_settings(engine))
         refresh_filters(build_catalog(engine, market_data))
-        build_watch_list(engine, market_data, updates).update_candles()
+        watch_list = build_watch_list(engine, market_data, updates)
+        watch_list.update_candles()
+        app = build_app(settings, engine, market_data, updates)
+        add_ui(
+            app,
+            Services(
+                mode=settings.trading_mode,
+                settings=SqlSettingsRepository(engine),
+                watch_list=watch_list,
+                candles=candles,
+                clock=clock,
+                logout_path=LOGOUT_PATH,
+            ),
+        )
         uvicorn.run(
-            build_app(settings, engine, market_data, updates),
+            app,
             host=settings.bind_host,
             port=PORT,
             log_config=None,  # uvicorn usa el log de la app, que oculta las claves
             access_log=False,  # el suyo escribe los parámetros de la URL
             server_header=False,
+            timeout_graceful_shutdown=5,  # una pestaña abierta no impide cerrar
         )
     finally:
         updates.close()  # antes que las conexiones que usa
