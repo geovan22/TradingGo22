@@ -46,11 +46,16 @@ def check_foreign_keys(connection: Connection) -> None:
         raise RuntimeError(f"{len(broken)} filas quedaron sin su registro principal en: {tables}")
 
 
-def is_up_to_date(engine: Engine) -> bool:
-    """Si ya se ejecutaron todas las migraciones."""
-    latest = ScriptDirectory(str(MIGRATIONS)).get_heads()
+def migration_problem(engine: Engine) -> str | None:
+    """Por qué la base de datos no sirve para este código, o None si está al día."""
+    scripts = ScriptDirectory(str(MIGRATIONS))
     with engine.connect() as connection:
-        return set(MigrationContext.configure(connection).get_current_heads()) == set(latest)
+        current = set(MigrationContext.configure(connection).get_current_heads())
+    if current == set(scripts.get_heads()):
+        return None
+    if current <= {script.revision for script in scripts.walk_revisions()}:
+        return "La base de datos no está al día. Ejecutar antes: uv run alembic upgrade head"
+    return "La base de datos es más nueva que el código. Actualizarlo antes: git pull"
 
 
 def ping(engine: Engine) -> None:

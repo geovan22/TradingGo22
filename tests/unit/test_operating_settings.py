@@ -1,35 +1,11 @@
-from collections.abc import Mapping
 from dataclasses import replace
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 import pytest
 
-from atalayacoin.application.settings import update_settings
-from atalayacoin.domain.ports.settings_repository import SettingChange
 from atalayacoin.domain.trading.mode import Autonomy
 from atalayacoin.domain.trading.settings import InvalidSettingsError, OperatingSettings
-
-NOW = datetime(2026, 12, 24, 6, 0, tzinfo=UTC)
-
-
-class FixedClock:
-    def now(self) -> datetime:
-        return NOW
-
-
-class MemoryRepository:
-    def __init__(self) -> None:
-        self.settings = OperatingSettings()
-        self.saved: list[tuple[Mapping[str, SettingChange], datetime]] = []
-
-    def load(self) -> OperatingSettings:
-        return self.settings
-
-    def save(self, changes: Mapping[str, SettingChange], at: datetime) -> None:
-        self.settings = replace(self.settings, **{n: c.new for n, c in changes.items()})
-        self.saved.append((changes, at))
 
 
 def test_initial_values_do_not_allow_trading() -> None:
@@ -77,43 +53,10 @@ def test_valid_values(name: str, value: Any) -> None:
         ("telegram_chat_id", -100123),
         ("telegram_chat_id", 0),
         ("telegram_chat_id", 2**70),
+        ("telegram_chat_id", True),
+        ("telegram_chat_id", 1.5),
     ],
 )
 def test_dangerous_values_are_rejected(name: str, value: Any) -> None:
     with pytest.raises(InvalidSettingsError, match=name):
         replace(OperatingSettings(), **{name: value})
-
-
-def test_update_saves_only_what_changed_with_its_time() -> None:
-    repository = MemoryRepository()
-
-    updated = update_settings(
-        repository,
-        FixedClock(),
-        {"max_order_usdt": Decimal(5), "risk_per_trade": Decimal("0.010")},
-    )
-
-    assert updated.max_order_usdt == Decimal(5)
-    assert repository.saved == [({"max_order_usdt": SettingChange(None, Decimal(5))}, NOW)]
-
-
-@pytest.mark.parametrize("values", [{}, {"autonomy": Autonomy.MANUAL}])
-def test_update_without_changes_saves_nothing(values: dict[str, Any]) -> None:
-    repository = MemoryRepository()
-
-    update_settings(repository, FixedClock(), values)
-
-    assert repository.saved == []
-
-
-def test_an_invalid_value_cancels_the_whole_update() -> None:
-    repository = MemoryRepository()
-
-    with pytest.raises(InvalidSettingsError):
-        update_settings(
-            repository,
-            FixedClock(),
-            {"max_order_usdt": Decimal(5), "risk_per_trade": Decimal("0.5")},
-        )
-
-    assert repository.saved == []

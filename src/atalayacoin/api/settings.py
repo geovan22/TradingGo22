@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter
-from pydantic import BaseModel, BeforeValidator, ConfigDict
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StrictInt
 
 from atalayacoin.application.settings import update_settings
 from atalayacoin.domain.ports.clock import Clock
@@ -32,7 +32,7 @@ class SettingsUpdate(BaseModel):
     capital_limit_usdt: ExactNumber | None = None
     max_order_usdt: ExactNumber | None = None
     risk_per_trade: ExactNumber = Decimal(0)
-    telegram_chat_id: int | None = None
+    telegram_chat_id: StrictInt | None = None
 
 
 class SettingsResponse(BaseModel):

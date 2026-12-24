@@ -4,7 +4,7 @@ Orden: **base → datos → prueba de operación → análisis → riesgo → ba
 
 Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis en `docs/CATALOGO.md`. No se pasa de fase sin cumplir su "Listo cuando".
 
-**Fase actual: 0**
+**Fase actual: 1**
 
 ---
 
@@ -23,7 +23,7 @@ Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis e
 - [x] Bloquear en `.claude/settings.json` la lectura de `.env` y de las claves
 - [x] FastAPI con `/health`, token de acceso y logs estructurados sin datos sensibles
 - [x] Escuchar solo en `127.0.0.1`
-- [ ] GitHub Actions: pruebas, Ruff y mypy en cada push (archivo creado; falta verlo en verde)
+- [x] GitHub Actions: pruebas, Ruff y mypy en cada push
 
 **Listo cuando:** `uv run python -m atalayacoin` responde en `/health` y el CI pasa en verde.
 
@@ -32,7 +32,7 @@ Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis e
 - [ ] Modelos de dominio: vela, símbolo, temporalidad y filtros del exchange
 - [ ] Puerto `MarketData` y adaptador de datos públicos de Binance
 - [ ] Agregar Binance a `/health`
-- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. Decidir entre `BEGIN IMMEDIATE` y reintentar
+- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. `/settings` ya lo evita escribiendo antes de leer; hacer lo mismo, o usar `BEGIN IMMEDIATE`, donde se guarden velas
 - [ ] Descargar el historial desde los archivos masivos y verificar su integridad
 - [ ] Completar lo reciente con la API y guardar todo en Parquet
 - [ ] Actualizar solo velas nuevas y cerradas
@@ -86,7 +86,7 @@ Va antes de la primera orden, porque ninguna puede salir sin él.
 
 - [ ] Crear clave real: lectura y spot, IP restringida y **retiros desactivados**
 - [ ] Verificar los permisos desde la app
-- [ ] Configurar `max_order_usdt` en 3
+- [ ] Configurar `max_order_usdt` apenas por encima de la compra de prueba
 - [ ] Validar la compra con `POST /api/v3/order/test`, que no la ejecuta
 - [ ] Tener al menos 2 USDT en la billetera Spot
 - [ ] Comprar unos 2 USDT de DOGE con stop y objetivo, y con confirmación manual

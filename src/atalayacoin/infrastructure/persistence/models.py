@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 from sqlalchemy import JSON, BigInteger, CheckConstraint, MetaData, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from atalayacoin.infrastructure.persistence.types import ExactDecimal, UtcDateTime
+from atalayacoin.infrastructure.persistence.types import ExactDecimal, StrictBoolean, UtcDateTime
 
 
 class Base(DeclarativeBase):
@@ -24,7 +24,11 @@ class Base(DeclarativeBase):
             "pk": "pk_%(table_name)s",
         }
     )
-    type_annotation_map: ClassVar = {Decimal: ExactDecimal, datetime: UtcDateTime}
+    type_annotation_map: ClassVar = {
+        bool: StrictBoolean,
+        Decimal: ExactDecimal,
+        datetime: UtcDateTime,
+    }
 
 
 class OperatingSettingsRow(Base):

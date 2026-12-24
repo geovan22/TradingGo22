@@ -32,7 +32,8 @@ class OperatingSettings:
             _check_range("max_order_usdt", self.max_order_usdt, MAX_AMOUNT_USDT)
         _check_range("risk_per_trade", self.risk_per_trade, MAX_RISK_PER_TRADE)
         # Los grupos tienen un número negativo: allí cualquiera podría dar órdenes al bot.
-        if self.telegram_chat_id is not None and not 0 < self.telegram_chat_id < 2**52:
+        chat = self.telegram_chat_id
+        if chat is not None and not (type(chat) is int and 0 < chat < 2**52):
             raise InvalidSettingsError("telegram_chat_id debe ser el de un chat personal")
 
     @property

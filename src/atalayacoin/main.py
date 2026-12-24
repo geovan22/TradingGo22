@@ -12,7 +12,7 @@ from atalayacoin.api.app import create_app
 from atalayacoin.domain.trading.settings import InvalidSettingsError, OperatingSettings
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.config import Settings, load_settings
-from atalayacoin.infrastructure.persistence.database import build_engine, is_up_to_date, ping
+from atalayacoin.infrastructure.persistence.database import build_engine, migration_problem, ping
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
 from atalayacoin.infrastructure.structured_logging import configure_logging
 
@@ -31,10 +31,8 @@ def build_app(settings: Settings, engine: Engine) -> FastAPI:
 
 
 def load_operating_settings(engine: Engine) -> OperatingSettings:
-    if not is_up_to_date(engine):
-        raise SystemExit(
-            "La base de datos no está al día. Ejecutar antes: uv run alembic upgrade head"
-        )
+    if problem := migration_problem(engine):
+        raise SystemExit(problem)
     try:
         return SqlSettingsRepository(engine).load()
     except InvalidSettingsError as error:

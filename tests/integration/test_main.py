@@ -9,10 +9,12 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from atalayacoin import main
 from atalayacoin.domain.trading.settings import OperatingSettings
 from atalayacoin.infrastructure.config import load_settings
+from atalayacoin.infrastructure.persistence.database import build_engine
 from atalayacoin.infrastructure.structured_logging import configure_logging
 from tests.conftest import API_TOKEN
 
@@ -55,6 +57,31 @@ def test_main_stops_if_migrations_are_missing(served: list[dict[str, Any]]) -> N
         main.main()
 
     assert served == []
+
+
+def test_main_explains_that_the_database_is_newer_than_the_code(
+    served: list[dict[str, Any]],
+) -> None:
+    command.upgrade(Config(ALEMBIC_INI), "head")
+    engine = build_engine(load_settings().database_url.get_secret_value())
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = 'ffffffffffff'"))
+    engine.dispose()
+
+    with pytest.raises(SystemExit, match="git pull"):
+        main.main()
+
+    assert served == []
+
+
+def test_health_fails_if_the_database_does_not_respond(tmp_path: Path) -> None:
+    engine = build_engine(f"sqlite:///{tmp_path.as_posix()}")  # una carpeta, no un archivo
+
+    with TestClient(main.build_app(load_settings(), engine)) as client:
+        response = client.get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "error", "components": {"database": "error"}}
 
 
 def test_startup_log_warns_and_hides_secrets(

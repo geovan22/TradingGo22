@@ -1,9 +1,11 @@
 """App de FastAPI. Recibe sus dependencias ya construidas."""
 
+import json
 from collections.abc import Mapping
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -39,6 +41,18 @@ def create_app(
     @app.exception_handler(InvalidSettingsError)
     def invalid_settings(_request: Request, error: InvalidSettingsError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+    @app.exception_handler(RequestValidationError)
+    def invalid_request(_request: Request, error: RequestValidationError) -> Response:
+        # Sin repetir lo recibido: hay valores que no caben en un JSON, como NaN.
+        detail = [
+            {key: problem[key] for key in ("type", "loc", "msg")} for problem in error.errors()
+        ]
+        return Response(
+            json.dumps({"detail": detail}),
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            media_type="application/json",
+        )
 
     @app.get(HEALTH_PATH, responses={status.HTTP_503_SERVICE_UNAVAILABLE: {}})
     def health(response: Response) -> HealthResponse:

@@ -8,13 +8,13 @@ from alembic.autogenerate.api import AutogenContext
 from atalayacoin.infrastructure.config import load_settings
 from atalayacoin.infrastructure.persistence.database import build_engine, check_foreign_keys
 from atalayacoin.infrastructure.persistence.models import Base
-from atalayacoin.infrastructure.persistence.types import ExactDecimal, UtcDateTime
+from atalayacoin.infrastructure.persistence.types import ExactDecimal, StrictBoolean, UtcDateTime
 from atalayacoin.infrastructure.structured_logging import configure_logging
 
 
 def render_item(kind: str, item: Any, autogen: AutogenContext) -> str | Literal[False]:
     """Escribe los tipos propios junto con su import; sin él, la migración no se ejecuta."""
-    if kind == "type" and isinstance(item, ExactDecimal | UtcDateTime):
+    if kind == "type" and isinstance(item, ExactDecimal | StrictBoolean | UtcDateTime):
         name = type(item).__name__
         autogen.imports.add(f"from {type(item).__module__} import {name}")
         return f"{name}()"

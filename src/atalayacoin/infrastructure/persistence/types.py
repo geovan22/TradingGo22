@@ -1,9 +1,10 @@
 """Tipos de columna que guardan lo mismo en SQLite y en PostgreSQL."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
-from decimal import Context, Decimal, Inexact, InvalidOperation
+from decimal import Context, Decimal, DecimalException, Inexact, InvalidOperation
 
-from sqlalchemy import DateTime, Dialect, Numeric, String
+from sqlalchemy import Boolean, DateTime, Dialect, Numeric, String
 from sqlalchemy.types import TypeDecorator, TypeEngine
 
 DIGITS = 38
@@ -49,7 +50,30 @@ class ExactDecimal(TypeDecorator[Decimal]):
         if value is None:
             return None
         # Sin los ceros de relleno: 50 vuelve como 50 y no como 50.000000000000000000.
-        return Decimal(format(Decimal(value).normalize(_EXACT), "f"))
+        try:
+            return Decimal(format(Decimal(value).normalize(_EXACT), "f"))
+        except DecimalException:
+            raise ValueError(f"{value!r} no es un número decimal válido") from None
+
+
+class StrictBoolean(TypeDecorator[bool]):
+    """SQLite deja escribir cualquier texto en una columna de sí o no, y "false" sería sí."""
+
+    impl = Boolean
+    cache_ok = True
+
+    def result_processor(
+        self, dialect: Dialect, coltype: object
+    ) -> Callable[[object], bool | None]:
+        return _read_boolean
+
+
+def _read_boolean(value: object) -> bool | None:
+    if value is None:
+        return None
+    if value not in (0, 1):
+        raise ValueError(f"{value!r} no es 1 (sí) ni 0 (no)")
+    return bool(value)
 
 
 class UtcDateTime(TypeDecorator[datetime]):

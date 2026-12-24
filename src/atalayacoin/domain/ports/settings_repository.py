@@ -1,15 +1,8 @@
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Protocol
 
 from atalayacoin.domain.trading.settings import OperatingSettings
-
-
-@dataclass(frozen=True, slots=True)
-class SettingChange:
-    previous: Any
-    new: Any
 
 
 class SettingsRepository(Protocol):
@@ -17,6 +10,11 @@ class SettingsRepository(Protocol):
         """Lo guardado, o los valores iniciales si aún no se ha cambiado nada."""
         ...
 
-    def save(self, changes: Mapping[str, SettingChange], at: datetime) -> None:
-        """Guarda los cambios y los anota en el registro de auditoría, o no hace nada."""
+    def update(
+        self, change: Callable[[OperatingSettings], OperatingSettings], at: datetime
+    ) -> OperatingSettings:
+        """Aplica `change` a lo guardado, anota las diferencias en la auditoría y lo devuelve.
+
+        Todo ocurre en una sola transacción: dos cambios a la vez se aplican uno tras otro.
+        """
         ...

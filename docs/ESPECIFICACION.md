@@ -255,6 +255,7 @@ Se cambia con `PATCH /settings` y, desde la fase 1, en la pantalla de Ajustes. C
 
 - Sin `capital_limit_usdt` o `max_order_usdt` no se puede operar; `/settings` lo indica en `missing_to_trade`.
 - Los decimales se envían entre comillas (`"0.01"`), para que no pasen por `float`.
+- Si se edita la tabla a mano, el cambio no queda en `audit_log`. Con un valor no permitido, la app no arranca y dice cuál es.
 - Los demás límites de `CLAUDE.md` (pérdida diaria, caída máxima, posiciones) se agregan aquí en la fase que los use.
 
 ## 8. Decisiones
