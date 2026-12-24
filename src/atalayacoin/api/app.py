@@ -1,6 +1,7 @@
 """App de FastAPI. Recibe sus dependencias ya construidas."""
 
 import json
+import logging
 from collections.abc import Mapping
 from typing import Literal
 
@@ -11,12 +12,17 @@ from pydantic import BaseModel
 
 from atalayacoin.api.middleware import LogRequests, RequireToken
 from atalayacoin.api.settings import settings_router
+from atalayacoin.api.symbols import symbols_router
 from atalayacoin.application.health import Probe, check_health
+from atalayacoin.application.symbols import SymbolCatalog
 from atalayacoin.domain.ports.clock import Clock
+from atalayacoin.domain.ports.market_data import MarketDataError
 from atalayacoin.domain.ports.settings_repository import SettingsRepository
 from atalayacoin.domain.trading.settings import InvalidSettingsError
 
 HEALTH_PATH = "/health"
+
+logger = logging.getLogger(__name__)
 
 
 class HealthResponse(BaseModel):
@@ -29,6 +35,7 @@ def create_app(
     api_token: str,
     probes: Mapping[str, Probe],
     settings_repository: SettingsRepository,
+    catalog: SymbolCatalog,
     clock: Clock,
 ) -> FastAPI:
     # Las páginas /docs y /redoc no pueden enviar el token; queda /openapi.json, protegido.
@@ -41,6 +48,11 @@ def create_app(
     @app.exception_handler(InvalidSettingsError)
     def invalid_settings(_request: Request, error: InvalidSettingsError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+    @app.exception_handler(MarketDataError)
+    def no_market_data(_request: Request, error: MarketDataError) -> JSONResponse:
+        logger.error("Sin datos de Binance", extra={"reason": str(error)})
+        return JSONResponse({"detail": str(error)}, status.HTTP_503_SERVICE_UNAVAILABLE)
 
     @app.exception_handler(RequestValidationError)
     def invalid_request(_request: Request, error: RequestValidationError) -> Response:
@@ -65,4 +77,5 @@ def create_app(
         )
 
     app.include_router(settings_router(settings_repository, clock))
+    app.include_router(symbols_router(catalog))
     return app

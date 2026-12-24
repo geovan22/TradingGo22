@@ -62,6 +62,9 @@ class FakeExchange:
     def symbols(self, names: Collection[str]) -> list[Symbol]:
         return []
 
+    def daily_volumes(self, names: Collection[str]) -> dict[str, Decimal]:
+        return {}
+
 
 class MemoryRepository:
     def __init__(self) -> None:

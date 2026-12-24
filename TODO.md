@@ -36,9 +36,9 @@ Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis e
 - [x] Completar lo reciente con la API y guardar todo en Parquet
 - [x] Actualizar solo velas nuevas y cerradas
 - [x] Detectar velas faltantes, duplicadas o con valores imposibles
-- [ ] Leer los filtros de cada par desde `exchangeInfo` (lectura hecha; falta guardarlos y actualizarlos cada día)
-- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. `/settings` ya lo evita escribiendo antes de leer; hacer lo mismo al guardar pares y criptos activas
-- [ ] Endpoint de criptos disponibles, con volumen, mínimo y capital necesario
+- [x] Leer los filtros de cada par desde `exchangeInfo`, guardarlos y actualizarlos cada día
+- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. `/settings` y los pares ya lo evitan escribiendo antes de leer; falta hacerlo al guardar las criptos activas
+- [x] Endpoint de criptos disponibles, con volumen, mínimo y capital necesario
 - [ ] Activar o desactivar una o varias criptos; al activar una, descargar su historial
 - [ ] Lista aparte de unas 20 criptos para entrenar, con 3 años de historial si existe
 - [ ] Selección de temporalidad: 15m, 1h, 4h y 1d

@@ -46,6 +46,30 @@ class OperatingSettingsRow(Base):
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
+class SymbolRow(Base):
+    """Un par y sus filtros. Los campos son los de `Symbol` y `SymbolFilters`."""
+
+    __tablename__ = "symbols"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    base_asset: Mapped[str] = mapped_column(String(16))
+    quote_asset: Mapped[str] = mapped_column(String(16))
+    trading: Mapped[bool]
+    price_step: Mapped[Decimal]
+    min_price: Mapped[Decimal]
+    max_price: Mapped[Decimal]
+    quantity_step: Mapped[Decimal]
+    min_quantity: Mapped[Decimal]
+    max_quantity: Mapped[Decimal]
+    min_notional: Mapped[Decimal]
+    buy_price_down: Mapped[Decimal]
+    buy_price_up: Mapped[Decimal]
+    sell_price_down: Mapped[Decimal]
+    sell_price_up: Mapped[Decimal]
+    max_stop_orders: Mapped[int]
+    updated_at: Mapped[datetime]
+
+
 class AuditLog(Base):
     """Cambios de modo, de límites y uso del botón de parada. Solo se agregan filas."""
 

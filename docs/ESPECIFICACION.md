@@ -51,7 +51,7 @@ El stop usa `STOP_LOSS` (sale a mercado) y no `STOP_LOSS_LIMIT`, que en una caí
 
 ### Filtros por par
 
-Leerlos de `exchangeInfo` al arrancar y una vez al día. Nunca fijarlos en el código.
+Leerlos de `exchangeInfo` al arrancar y una vez al día. Nunca fijarlos en el código. Se guardan en `symbols`; quien los use los recibe con menos de un día, o se vuelven a pedir en ese momento.
 
 | Filtro | Qué controla |
 |---|---|
@@ -93,6 +93,13 @@ Con riesgo de 1%:
 | Mínimo de 1 USDT (DOGE) | 2,4 USDT | 4,8 USDT |
 
 La app muestra este cálculo al elegir una cripto y bloquea las que no alcanzan.
+
+`GET /symbols` lo calcula con un stop del 4% y el riesgo configurado. En `problems` dice por qué no se puede operar un par:
+
+- Binance no lo tiene en `TRADING`.
+- Movió menos de 10 millones de USDT en 24 horas.
+- El capital no alcanza, o falta configurarlo.
+- El valor máximo por orden es menor que la orden mínima (mínimo del par × 1,2), o falta configurarlo.
 
 ### Seguimiento de órdenes
 
@@ -162,7 +169,7 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 |---|---|
 | `GET /health` | Estado de la app, base de datos y Binance. Responde 503 si algo falla |
 | `GET, PATCH /settings` | Ver y cambiar la configuración de operación. Solo cambia lo que se envía |
-| `GET /symbols` | Criptos disponibles, mínimo y capital necesario |
+| `GET /symbols` | Criptos para operar, con volumen, orden mínima, capital necesario y problemas. Responde 503 si Binance no contesta |
 | `GET, POST, PATCH /watch-configs` | Elegir criptos, temporalidad y estrategia |
 | `GET /candles` | Velas con indicadores |
 | `GET /analysis` | Confluencia, estado de mercado y razones de una cripto |
@@ -306,5 +313,7 @@ Se cambia con `PATCH /settings` y, desde la fase 1, en la pantalla de Ajustes. C
 | 2026-12-24 | Un archivo masivo que no coincide con su SHA-256, o con velas imposibles, se descarta y ese mes se pide a la API |
 | 2026-12-24 | Los huecos no se guardan: se calculan con las velas guardadas y se vuelven a pedir en cada sincronización |
 | 2026-12-24 | Los meses se descargan de 8 en 8: un par pasa de 47 a 5 segundos |
+| 2026-12-24 | Volumen suficiente para operar: 10 millones de USDT en 24 horas. Ese día, la menor de las seis criptos (DOGE) movió 36 millones |
+| 2026-12-24 | Los filtros se renuevan al usarlos si tienen un día o más, sin tarea programada. Si Binance no responde, no se usan los viejos |
 
 **Pendiente:** servidor (región permitida por Binance, IP fija y sin suspensión por inactividad) y su base de datos. Al cambiar de base hay que instalar su controlador (`uv add "psycopg[binary]"` para PostgreSQL). Alembic crea las tablas; los datos ya guardados hay que copiarlos.

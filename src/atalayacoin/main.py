@@ -9,13 +9,15 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, make_url
 
 from atalayacoin.api.app import create_app
-from atalayacoin.domain.ports.market_data import MarketData
+from atalayacoin.application.symbols import SymbolCatalog
+from atalayacoin.domain.ports.market_data import MarketData, MarketDataError
 from atalayacoin.domain.trading.settings import InvalidSettingsError, OperatingSettings
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.config import Settings, load_settings
 from atalayacoin.infrastructure.persistence.database import build_engine, migration_problem, ping
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
+from atalayacoin.infrastructure.persistence.symbol_repository import SqlSymbolRepository
 from atalayacoin.infrastructure.structured_logging import configure_logging
 
 PORT = 8000
@@ -23,11 +25,18 @@ PORT = 8000
 logger = logging.getLogger(__name__)
 
 
+def build_catalog(engine: Engine, market_data: MarketData) -> SymbolCatalog:
+    return SymbolCatalog(
+        market_data, SqlSymbolRepository(engine), SqlSettingsRepository(engine), SystemClock()
+    )
+
+
 def build_app(settings: Settings, engine: Engine, market_data: MarketData) -> FastAPI:
     return create_app(
         api_token=settings.api_token.get_secret_value(),
         probes={"database": partial(ping, engine), "binance": market_data.ping},
         settings_repository=SqlSettingsRepository(engine),
+        catalog=build_catalog(engine, market_data),
         clock=SystemClock(),
     )
 
@@ -39,6 +48,14 @@ def load_operating_settings(engine: Engine) -> OperatingSettings:
         return SqlSettingsRepository(engine).load()
     except InvalidSettingsError as error:
         raise SystemExit(f"Configuración inválida en la base de datos: {error}") from None
+
+
+def refresh_filters(catalog: SymbolCatalog) -> None:
+    try:
+        catalog.refresh()
+    except MarketDataError as error:
+        # No impide arrancar: se vuelven a pedir cuando hagan falta.
+        logger.warning("No se pudieron actualizar los filtros", extra={"reason": str(error)})
 
 
 def log_startup(settings: Settings, operating: OperatingSettings) -> None:
@@ -79,6 +96,7 @@ def main() -> None:
     market_data = BinanceMarketData(SystemClock())
     try:
         log_startup(settings, load_operating_settings(engine))
+        refresh_filters(build_catalog(engine, market_data))
         uvicorn.run(
             build_app(settings, engine, market_data),
             host=settings.bind_host,

@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from datetime import datetime
+from decimal import Decimal
 from typing import Protocol
 
 from atalayacoin.domain.market.candle import Candle
@@ -26,6 +27,10 @@ class MarketData(Protocol):
 
     def symbols(self, names: Collection[str]) -> list[Symbol]:
         """Falla si alguno no existe."""
+        ...
+
+    def daily_volumes(self, names: Collection[str]) -> dict[str, Decimal]:
+        """USDT negociados en las últimas 24 horas. Falla si alguno no existe."""
         ...
 
     def candles(

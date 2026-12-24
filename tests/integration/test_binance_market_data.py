@@ -1,11 +1,9 @@
 """Lectura de datos públicos, con respuestas grabadas de Binance el 2026-12-24."""
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from email.utils import format_datetime
-from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -14,39 +12,14 @@ import pytest
 from atalayacoin.domain.market.timeframe import EPOCH, Timeframe
 from atalayacoin.domain.ports.market_data import MarketDataError, RateLimitedError
 from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
+from tests.fakes import FIXTURES, RECORDED_AT, FakeBinance, MovableClock
 
-FIXTURES = Path(__file__).parents[1] / "fixtures" / "binance"
 KLINES = json.loads((FIXTURES / "klines_btcusdt_4h.json").read_text())
 EXCHANGE_INFO = json.loads((FIXTURES / "exchange_info.json").read_text())
+TICKERS = json.loads((FIXTURES / "ticker_24hr_mini.json").read_text())
 
-RECORDED_AT = datetime(2026, 12, 24, 6, 11, 25, tzinfo=UTC)
 START = datetime(2026, 12, 23, 20, tzinfo=UTC)
 END = datetime(2026, 12, 24, 12, tzinfo=UTC)
-
-
-class MovableClock:
-    def __init__(self) -> None:
-        self.time = RECORDED_AT
-
-    def now(self) -> datetime:
-        return self.time
-
-
-class FakeBinance:
-    """Responde lo que se le indique y recuerda lo que le pidieron."""
-
-    def __init__(self) -> None:
-        self.requests: list[httpx2.Request] = []
-        self.time = RECORDED_AT
-        self.answer: Callable[[httpx2.Request], httpx2.Response] = lambda _: self.reply({})
-
-    def reply(self, body: Any, status: int = 200, **headers: str) -> httpx2.Response:
-        date = format_datetime(self.time, usegmt=True)
-        return httpx2.Response(status, json=body, headers={"Date": date, **headers})
-
-    def handle(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request)
-        return self.answer(request)
 
 
 @pytest.fixture
@@ -158,6 +131,27 @@ def test_symbols_and_their_filters(market: BinanceMarketData, binance: FakeBinan
     assert doge.filters.min_notional == Decimal(1)
 
 
+def test_daily_volumes(market: BinanceMarketData, binance: FakeBinance) -> None:
+    binance.answer = lambda _: binance.reply(TICKERS)
+
+    volumes = market.daily_volumes(["DOGEUSDT", "BTCUSDT"])
+
+    assert binance.requests[0].url.path == "/api/v3/ticker/24hr"
+    assert dict(binance.requests[0].url.params) == {
+        "symbols": '["BTCUSDT","DOGEUSDT"]',
+        "type": "MINI",
+    }
+    recorded = {raw["symbol"]: Decimal(raw["quoteVolume"]) for raw in TICKERS}
+    assert volumes == {name: recorded[name] for name in ("DOGEUSDT", "BTCUSDT")}
+
+
+def test_a_missing_volume_is_an_error(market: BinanceMarketData, binance: FakeBinance) -> None:
+    binance.answer = lambda _: binance.reply(TICKERS[:1])
+
+    with pytest.raises(MarketDataError, match="DOGEUSDT"):
+        market.daily_volumes(["BTCUSDT", "DOGEUSDT"])
+
+
 @pytest.mark.parametrize("change", [{"status": "BREAK"}, {"isSpotTradingAllowed": False}])
 def test_a_paused_symbol_is_not_trading(
     market: BinanceMarketData, binance: FakeBinance, change: dict[str, Any]
@@ -169,6 +163,7 @@ def test_a_paused_symbol_is_not_trading(
 
 def test_without_names_nothing_is_asked(market: BinanceMarketData, binance: FakeBinance) -> None:
     assert market.symbols([]) == []
+    assert market.daily_volumes([]) == {}
     assert binance.requests == []
 
 

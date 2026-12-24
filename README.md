@@ -47,6 +47,15 @@ Invoke-RestMethod http://127.0.0.1:8000/settings -Headers $headers -Method Patch
   -ContentType 'application/json' -Body '{"risk_per_trade": "0.01"}'
 ```
 
+## Ver las criptos disponibles
+
+Con `$headers` como arriba. Una cripto con `problems` vacío se puede operar:
+
+```powershell
+(Invoke-RestMethod http://127.0.0.1:8000/symbols -Headers $headers) |
+  Format-Table name, daily_volume_usdt, min_order_usdt, capital_needed_usdt, problems
+```
+
 ## Comprobar
 
 ```bash

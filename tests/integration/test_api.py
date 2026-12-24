@@ -9,20 +9,29 @@ from starlette.websockets import WebSocketDisconnect
 
 from atalayacoin.api.app import create_app
 from atalayacoin.application.health import Probe
+from atalayacoin.application.symbols import SymbolCatalog
+from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.persistence.settings_repository import SqlSettingsRepository
+from atalayacoin.infrastructure.persistence.symbol_repository import SqlSymbolRepository
 from tests.conftest import API_TOKEN
 
 AUTH = {"Authorization": f"Bearer {API_TOKEN}"}
 
 
 def build(*, token: str = API_TOKEN, probe: Probe = lambda: None) -> FastAPI:
-    repository = SqlSettingsRepository(create_engine("sqlite://"))  # estas pruebas no lo usan
+    # Estas pruebas no usan la base de datos ni Binance.
+    engine, clock = create_engine("sqlite://"), SystemClock()
+    repository = SqlSettingsRepository(engine)
+    catalog = SymbolCatalog(
+        BinanceMarketData(clock), SqlSymbolRepository(engine), repository, clock
+    )
     return create_app(
         api_token=token,
         probes={"database": probe},
         settings_repository=repository,
-        clock=SystemClock(),
+        catalog=catalog,
+        clock=clock,
     )
 
 
@@ -72,7 +81,8 @@ def test_health_reports_a_failure_without_details() -> None:
     ],
 )
 @pytest.mark.parametrize(
-    "path", ["/openapi.json", "/settings", "/no-existe", "/health/", "/health/x", "//health"]
+    "path",
+    ["/openapi.json", "/settings", "/symbols", "/no-existe", "/health/", "/health/x", "//health"],
 )
 def test_everything_else_needs_the_token(
     client: TestClient, path: str, headers: dict[str, str]

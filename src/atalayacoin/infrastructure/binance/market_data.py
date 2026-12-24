@@ -4,6 +4,7 @@ import json
 import logging
 from collections.abc import Collection
 from datetime import datetime, timedelta
+from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from typing import Any
 
@@ -47,12 +48,23 @@ class BinanceMarketData:
     def symbols(self, names: Collection[str]) -> list[Symbol]:
         if not names:
             return []  # sin nombres, Binance enviaría los miles que tiene
-        wanted = json.dumps(sorted(names), separators=(",", ":"))
-        response = self._get("exchangeInfo", {"symbols": wanted, "showPermissionSets": "false"})
+        response = self._get(
+            "exchangeInfo", {"symbols": _as_list(names), "showPermissionSets": "false"}
+        )
         try:
             return [_to_symbol(raw) for raw in response.json()["symbols"]]
         except UNEXPECTED as error:
             raise _unexpected("los filtros", error) from error
+
+    def daily_volumes(self, names: Collection[str]) -> dict[str, Decimal]:
+        if not names:
+            return {}
+        response = self._get("ticker/24hr", {"symbols": _as_list(names), "type": "MINI"})
+        try:
+            found = {raw["symbol"]: to_decimal(raw["quoteVolume"]) for raw in response.json()}
+            return {name: found[name] for name in names}
+        except UNEXPECTED as error:
+            raise _unexpected("los volúmenes", error) from error
 
     def candles(
         self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
@@ -113,6 +125,10 @@ class BinanceMarketData:
                 f"Binance respondió {response.status_code}: {response.text[:200]}"
             )
         return response
+
+
+def _as_list(names: Collection[str]) -> str:
+    return json.dumps(sorted(names), separators=(",", ":"))
 
 
 def _to_symbol(raw: dict[str, Any]) -> Symbol:
