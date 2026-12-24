@@ -9,7 +9,9 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, make_url
 
 from atalayacoin.api.app import create_app
+from atalayacoin.domain.ports.market_data import MarketData
 from atalayacoin.domain.trading.settings import InvalidSettingsError, OperatingSettings
+from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
 from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.config import Settings, load_settings
 from atalayacoin.infrastructure.persistence.database import build_engine, migration_problem, ping
@@ -21,10 +23,10 @@ PORT = 8000
 logger = logging.getLogger(__name__)
 
 
-def build_app(settings: Settings, engine: Engine) -> FastAPI:
+def build_app(settings: Settings, engine: Engine, market_data: MarketData) -> FastAPI:
     return create_app(
         api_token=settings.api_token.get_secret_value(),
-        probes={"database": partial(ping, engine)},
+        probes={"database": partial(ping, engine), "binance": market_data.ping},
         settings_repository=SqlSettingsRepository(engine),
         clock=SystemClock(),
     )
@@ -74,10 +76,11 @@ def main() -> None:
 
     configure_logging(settings.secret_values())
     engine = build_engine(settings.database_url.get_secret_value())
+    market_data = BinanceMarketData(SystemClock())
     try:
         log_startup(settings, load_operating_settings(engine))
         uvicorn.run(
-            build_app(settings, engine),
+            build_app(settings, engine, market_data),
             host=settings.bind_host,
             port=PORT,
             log_config=None,  # uvicorn usa el log de la app, que oculta las claves
@@ -85,4 +88,5 @@ def main() -> None:
             server_header=False,
         )
     finally:
+        market_data.close()
         engine.dispose()

@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -13,6 +14,8 @@ from sqlalchemy import text
 
 from atalayacoin import main
 from atalayacoin.domain.trading.settings import OperatingSettings
+from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
+from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.config import load_settings
 from atalayacoin.infrastructure.persistence.database import build_engine
 from atalayacoin.infrastructure.structured_logging import configure_logging
@@ -32,6 +35,9 @@ def served(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         logging.getLogger("uvicorn.error").info("clave %s", API_TOKEN)
 
     monkeypatch.setattr("uvicorn.run", run)
+    monkeypatch.setattr(
+        httpx2.HTTPTransport, "handle_request", lambda _self, _request: httpx2.Response(200)
+    )
     return calls
 
 
@@ -43,13 +49,17 @@ def test_main_listens_only_here_and_filters_the_log(
     main.main()
 
     output = capsys.readouterr().out
-    assert served[0]["health"] == {"status": "ok", "components": {"database": "ok"}}
+    assert served[0]["health"] == {
+        "status": "ok",
+        "components": {"database": "ok", "binance": "ok"},
+    }
     assert served[0]["host"] == "127.0.0.1"
     assert served[0]["access_log"] is False
     assert served[0]["log_config"] is None
     assert "AtalayaCoin arranca" in output
     assert "clave ***" in output
     assert API_TOKEN not in output
+    assert "data-api.binance.vision" not in output
 
 
 def test_main_stops_if_migrations_are_missing(served: list[dict[str, Any]]) -> None:
@@ -74,14 +84,15 @@ def test_main_explains_that_the_database_is_newer_than_the_code(
     assert served == []
 
 
-def test_health_fails_if_the_database_does_not_respond(tmp_path: Path) -> None:
+def test_health_fails_if_nothing_responds(tmp_path: Path) -> None:
     engine = build_engine(f"sqlite:///{tmp_path.as_posix()}")  # una carpeta, no un archivo
+    market_data = BinanceMarketData(SystemClock())  # sin red en las pruebas
 
-    with TestClient(main.build_app(load_settings(), engine)) as client:
+    with TestClient(main.build_app(load_settings(), engine, market_data)) as client:
         response = client.get("/health")
 
     assert response.status_code == 503
-    assert response.json() == {"status": "error", "components": {"database": "error"}}
+    assert response.json()["components"] == {"database": "error", "binance": "error"}
 
 
 def test_startup_log_warns_and_hides_secrets(

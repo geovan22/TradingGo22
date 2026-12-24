@@ -90,3 +90,5 @@ def configure_logging(secrets: Iterable[str]) -> None:
     handler.setFormatter(JsonFormatter(secrets))
     logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
     logging.captureWarnings(True)
+    # Anota la dirección completa de cada petición, que en las órdenes incluye la firma.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)

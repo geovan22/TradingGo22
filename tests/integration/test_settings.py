@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from atalayacoin.domain.trading.mode import Autonomy
 from atalayacoin.domain.trading.settings import OperatingSettings
+from atalayacoin.infrastructure.binance.market_data import BinanceMarketData
+from atalayacoin.infrastructure.clock import SystemClock
 from atalayacoin.infrastructure.config import load_settings
 from atalayacoin.infrastructure.persistence.database import build_engine
 from atalayacoin.infrastructure.persistence.models import AuditLog
@@ -41,7 +43,7 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Engine]:
 
 @pytest.fixture
 def client(engine: Engine) -> Iterator[TestClient]:
-    app = build_app(load_settings(), engine)
+    app = build_app(load_settings(), engine, BinanceMarketData(SystemClock()))
     headers = {"Authorization": f"Bearer {API_TOKEN}"}
     with TestClient(app, headers=headers, raise_server_exceptions=False) as client:
         yield client

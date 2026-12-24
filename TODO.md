@@ -29,15 +29,15 @@ Reglas en `CLAUDE.md`. Detalle técnico en `docs/ESPECIFICACION.md`. Análisis e
 
 ## Fase 1. Datos y selección de criptos
 
-- [ ] Modelos de dominio: vela, símbolo, temporalidad y filtros del exchange
-- [ ] Puerto `MarketData` y adaptador de datos públicos de Binance
-- [ ] Agregar Binance a `/health`
-- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. `/settings` ya lo evita escribiendo antes de leer; hacer lo mismo, o usar `BEGIN IMMEDIATE`, donde se guarden velas
-- [ ] Descargar el historial desde los archivos masivos y verificar su integridad
+- [x] Modelos de dominio: vela, símbolo, temporalidad y filtros del exchange
+- [x] Puerto `MarketData` y adaptador de datos públicos de Binance
+- [x] Agregar Binance a `/health`
+- [ ] Descargar el historial desde los archivos masivos y verificar su integridad (formato en `docs/ESPECIFICACION.md`, sección 1)
 - [ ] Completar lo reciente con la API y guardar todo en Parquet
 - [ ] Actualizar solo velas nuevas y cerradas
 - [ ] Detectar velas faltantes, duplicadas o con valores imposibles
-- [ ] Leer los filtros de cada par desde `exchangeInfo`
+- [ ] Leer los filtros de cada par desde `exchangeInfo` (lectura hecha; falta guardarlos y actualizarlos cada día)
+- [ ] Escrituras simultáneas en SQLite: una transacción que lee y luego escribe falla con `database is locked` si otra escribió en medio. `/settings` ya lo evita escribiendo antes de leer; hacer lo mismo al guardar pares y criptos activas
 - [ ] Endpoint de criptos disponibles, con volumen, mínimo y capital necesario
 - [ ] Activar o desactivar una o varias criptos
 - [ ] Lista aparte de unas 20 criptos para entrenar, con 3 años de historial si existe

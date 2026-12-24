@@ -15,6 +15,16 @@ Detalle que complementa a `CLAUDE.md` y a `CATALOGO.md`. Lo marcado con **(compr
 | Real | `https://api.binance.com` |
 | Real, WebSocket API | `wss://ws-api.binance.com/ws-api/v3` |
 
+### Historial masivo
+
+Un archivo por par, temporalidad y mes. Revisado el 24/12/2026 con BTCUSDT en `1d`:
+
+- Ruta: `/data/spot/monthly/klines/BTCUSDT/1d/BTCUSDT-1d-2026-11.zip`, con un CSV dentro.
+- Al agregar `.CHECKSUM` a la ruta se obtiene su SHA-256. Si no coincide, el archivo se descarta.
+- El CSV no trae encabezado. Sus columnas son las mismas, y en el mismo orden, que las de `/api/v3/klines`.
+- **Las fechas cambian de unidad:** diciembre de 2024 viene en milisegundos (13 cifras) y noviembre de 2026, en microsegundos (16 cifras). Reconocerla por el número de cifras.
+- El mes en curso no está en los archivos mensuales: se completa con la API.
+
 ### Clave de API
 
 - Tipo Ed25519, con lectura y trading spot, restringida a la IP del servidor.
@@ -98,7 +108,7 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 | Error | Qué hacer |
 |---|---|
 | Timeout o HTTP 5xx | Estado desconocido: consultar la orden, no reenviarla |
-| HTTP 429 | Esperar lo que indique `Retry-After` |
+| HTTP 429 | Esperar lo que indique `Retry-After`, o 60 segundos si no lo dice. Mientras tanto no se envía nada |
 | HTTP 418 | IP bloqueada temporalmente: detener todo y avisar |
 | HTTP 451 | Ubicación restringida: detenerse. No usar proxy ni VPN |
 | `-1013` | No cumple un filtro del par: corregir el cálculo |
@@ -143,7 +153,7 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 
 | Ruta | Uso |
 |---|---|
-| `GET /health` | Estado de la app, base de datos y Binance (Binance, desde la fase 1). Responde 503 si algo falla |
+| `GET /health` | Estado de la app, base de datos y Binance. Responde 503 si algo falla |
 | `GET, PATCH /settings` | Ver y cambiar la configuración de operación. Solo cambia lo que se envía |
 | `GET /symbols` | Criptos disponibles, mínimo y capital necesario |
 | `GET, POST, PATCH /watch-configs` | Elegir criptos, temporalidad y estrategia |
@@ -283,5 +293,8 @@ Se cambia con `PATCH /settings` y, desde la fase 1, en la pantalla de Ajustes. C
 | 2026-12-23 | Dinero con 38 dígitos y 18 decimales, igual en todas las bases. SQLite lo guarda como texto, porque sus decimales son `float` |
 | 2026-12-23 | Fechas siempre en UTC; se rechazan las que no traen zona horaria |
 | 2026-12-23 | SQLAlchemy síncrono: basta para un solo usuario y es más simple de probar |
+| 2026-12-24 | Una vela se da por cerrada 2 segundos después de su cierre, según la hora más atrasada entre el equipo y Binance. Así un reloj adelantado no cuela la vela en formación |
+| 2026-12-24 | Una respuesta de Binance con velas repetidas, desordenadas o con valores imposibles se rechaza entera |
+| 2026-12-24 | Los filtros se piden solo para los pares elegidos: la lista completa pesa 18 MB |
 
 **Pendiente:** servidor (región permitida por Binance, IP fija y sin suspensión por inactividad) y su base de datos. Al cambiar de base hay que instalar su controlador (`uv add "psycopg[binary]"` para PostgreSQL). Alembic crea las tablas; los datos ya guardados hay que copiarlos.
