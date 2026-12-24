@@ -23,7 +23,14 @@ Un archivo por par, temporalidad y mes. Revisado el 24/12/2026 con BTCUSDT en `1
 - Al agregar `.CHECKSUM` a la ruta se obtiene su SHA-256. Si no coincide, el archivo se descarta.
 - El CSV no trae encabezado. Sus columnas son las mismas, y en el mismo orden, que las de `/api/v3/klines`.
 - **Las fechas cambian de unidad:** diciembre de 2024 viene en milisegundos (13 cifras) y noviembre de 2026, en microsegundos (16 cifras). Reconocerla por el número de cifras.
-- El mes en curso no está en los archivos mensuales: se completa con la API.
+- El mes en curso no está en los archivos mensuales: se completa con la API. El anterior puede tardar unos días en publicarse: el archivo de noviembre de 2026 tiene fecha del 8 de diciembre.
+
+**Sincronizar un par** es buscar qué velas faltan en los últimos 3 años y pedir solo esas:
+
+1. Un mes completo se pide a los archivos. Lo que no esté en ellos, a la API.
+2. Cada mes se guarda al llegar. Si se interrumpe, la próxima vez sigue donde quedó.
+3. Lo que siga faltando es un hueco que Binance tampoco tiene, y se informa. Ejemplo: el corte del 24/03/2023.
+4. Un hueco al final significa que el par no está al día o que dejó de cotizar. Antes de la primera vela no hay hueco: el par aún no cotizaba.
 
 ### Clave de API
 
@@ -147,7 +154,7 @@ Salidas posibles: `RECHAZADA`, `CANCELADA`, `EXPIRADA`, `DESCONOCIDA`.
 | `model_versions` | Datos, parámetros, métricas y archivo |
 | `audit_log` | Cambios de modo, de límites y uso del botón de parada |
 
-`signals`, `orders`, `positions`, `journal_entries` y `risk_state` llevan columna `mode`. Las velas van en Parquet, por par, temporalidad y año.
+`signals`, `orders`, `positions`, `journal_entries` y `risk_state` llevan columna `mode`. Las velas van en Parquet, por par, temporalidad y año: `data/candles/BTCUSDT/4h/2026.parquet`. Sus precios son decimales exactos, con los mismos 38 dígitos que el dinero.
 
 ## 4. Endpoints
 
@@ -296,5 +303,8 @@ Se cambia con `PATCH /settings` y, desde la fase 1, en la pantalla de Ajustes. C
 | 2026-12-24 | Una vela se da por cerrada 2 segundos después de su cierre, según la hora más atrasada entre el equipo y Binance. Así un reloj adelantado no cuela la vela en formación |
 | 2026-12-24 | Una respuesta de Binance con velas repetidas, desordenadas o con valores imposibles se rechaza entera |
 | 2026-12-24 | Los filtros se piden solo para los pares elegidos: la lista completa pesa 18 MB |
+| 2026-12-24 | Un archivo masivo que no coincide con su SHA-256, o con velas imposibles, se descarta y ese mes se pide a la API |
+| 2026-12-24 | Los huecos no se guardan: se calculan con las velas guardadas y se vuelven a pedir en cada sincronización |
+| 2026-12-24 | Los meses se descargan de 8 en 8: un par pasa de 47 a 5 segundos |
 
 **Pendiente:** servidor (región permitida por Binance, IP fija y sin suspensión por inactividad) y su base de datos. Al cambiar de base hay que instalar su controlador (`uv add "psycopg[binary]"` para PostgreSQL). Alembic crea las tablas; los datos ya guardados hay que copiarlos.

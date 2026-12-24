@@ -4,7 +4,6 @@ import json
 import logging
 from collections.abc import Collection
 from datetime import datetime, timedelta
-from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from typing import Any
 
@@ -15,15 +14,16 @@ from atalayacoin.domain.market.symbol import Symbol, SymbolFilters
 from atalayacoin.domain.market.timeframe import EPOCH, Timeframe
 from atalayacoin.domain.ports.clock import Clock
 from atalayacoin.domain.ports.market_data import MarketDataError, RateLimitedError
+from atalayacoin.infrastructure.binance.klines import (
+    MILLISECOND,
+    UNEXPECTED,
+    read_candles,
+    to_decimal,
+)
 
 BASE_URL = "https://data-api.binance.vision/api/v3/"
 PAGE_SIZE = 1000  # el máximo que admite Binance
-CLOSE_MARGIN = timedelta(seconds=2)  # para que Binance termine de escribir la vela
 DEFAULT_WAIT_SECONDS = 60
-MILLISECOND = timedelta(milliseconds=1)
-
-# Lo que puede fallar al leer una respuesta con otra forma.
-_UNEXPECTED = (ArithmeticError, LookupError, TypeError, ValueError)
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class BinanceMarketData:
         response = self._get("exchangeInfo", {"symbols": wanted, "showPermissionSets": "false"})
         try:
             return [_to_symbol(raw) for raw in response.json()["symbols"]]
-        except _UNEXPECTED as error:
+        except UNEXPECTED as error:
             raise _unexpected("los filtros", error) from error
 
     def candles(
@@ -75,17 +75,14 @@ class BinanceMarketData:
                 # Si el reloj del equipo está adelantado, la hora de Binance evita tomar por
                 # cerrada la vela en formación.
                 now = min(asked_at, parsedate_to_datetime(response.headers["Date"]))
-                for row in rows:
-                    opens = EPOCH + row[0] * MILLISECOND
-                    if not start <= opens < end:
-                        raise ValueError(f"la vela de {opens} está repetida o fuera de lo pedido")
-                    start = opens + timeframe.duration
-                    if start + CLOSE_MARGIN <= now:
-                        found.append(_to_candle(opens, row))
-            except _UNEXPECTED as error:
+                closed_until = timeframe.closed_until(now)
+                page = list(read_candles(rows, timeframe, start, end, closed_until))
+            except UNEXPECTED as error:
                 raise _unexpected(f"las velas de {symbol} en {timeframe}", error) from error
-            if len(rows) < PAGE_SIZE:
+            found += page
+            if len(rows) < PAGE_SIZE or not page:
                 break
+            start = page[-1].open_time + timeframe.duration
         return found
 
     def _get(
@@ -118,20 +115,6 @@ class BinanceMarketData:
         return response
 
 
-def _to_candle(open_time: datetime, row: list[Any]) -> Candle:
-    return Candle(
-        open_time=open_time,
-        open=_decimal(row[1]),
-        high=_decimal(row[2]),
-        low=_decimal(row[3]),
-        close=_decimal(row[4]),
-        volume=_decimal(row[5]),
-        quote_volume=_decimal(row[7]),
-        trades=row[8],
-        taker_buy_volume=_decimal(row[9]),
-    )
-
-
 def _to_symbol(raw: dict[str, Any]) -> Symbol:
     filters = {item["filterType"]: item for item in raw["filters"]}
     price, quantity = filters["PRICE_FILTER"], filters["LOT_SIZE"]
@@ -142,27 +125,20 @@ def _to_symbol(raw: dict[str, Any]) -> Symbol:
         quote_asset=raw["quoteAsset"],
         trading=raw["status"] == "TRADING" and raw["isSpotTradingAllowed"],
         filters=SymbolFilters(
-            price_step=_decimal(price["tickSize"]),
-            min_price=_decimal(price["minPrice"]),
-            max_price=_decimal(price["maxPrice"]),
-            quantity_step=_decimal(quantity["stepSize"]),
-            min_quantity=_decimal(quantity["minQty"]),
-            max_quantity=_decimal(quantity["maxQty"]),
-            min_notional=_decimal(filters["NOTIONAL"]["minNotional"]),
-            buy_price_down=_decimal(distance["bidMultiplierDown"]),
-            buy_price_up=_decimal(distance["bidMultiplierUp"]),
-            sell_price_down=_decimal(distance["askMultiplierDown"]),
-            sell_price_up=_decimal(distance["askMultiplierUp"]),
+            price_step=to_decimal(price["tickSize"]),
+            min_price=to_decimal(price["minPrice"]),
+            max_price=to_decimal(price["maxPrice"]),
+            quantity_step=to_decimal(quantity["stepSize"]),
+            min_quantity=to_decimal(quantity["minQty"]),
+            max_quantity=to_decimal(quantity["maxQty"]),
+            min_notional=to_decimal(filters["NOTIONAL"]["minNotional"]),
+            buy_price_down=to_decimal(distance["bidMultiplierDown"]),
+            buy_price_up=to_decimal(distance["bidMultiplierUp"]),
+            sell_price_down=to_decimal(distance["askMultiplierDown"]),
+            sell_price_up=to_decimal(distance["askMultiplierUp"]),
             max_stop_orders=filters["MAX_NUM_ALGO_ORDERS"]["maxNumAlgoOrders"],
         ),
     )
-
-
-def _decimal(value: object) -> Decimal:
-    # Binance envía los decimales como texto. Un número habría pasado por float.
-    if not isinstance(value, str):
-        raise TypeError(f"se esperaba un decimal como texto y llegó {value!r}")
-    return Decimal(value)
 
 
 def _unexpected(what: str, error: Exception) -> MarketDataError:

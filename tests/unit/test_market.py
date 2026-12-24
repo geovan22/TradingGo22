@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from atalayacoin.domain.market.candle import Candle, InvalidCandleError
+from atalayacoin.domain.market.gaps import Gap, find_gaps
 from atalayacoin.domain.market.symbol import SymbolFilters
 from atalayacoin.domain.market.timeframe import Timeframe
 
@@ -34,6 +35,47 @@ CANDLE = Candle(
 def test_open_time_of_the_current_candle(timeframe: Timeframe, expected: datetime) -> None:
     assert timeframe.open_time(datetime(2026, 12, 24, 6, 59, 59, 999, tzinfo=UTC)) == expected
     assert timeframe.open_time(expected) == expected
+
+
+def test_a_candle_closes_two_seconds_after_its_end() -> None:
+    eight = datetime(2026, 12, 24, 8, tzinfo=UTC)
+    four = datetime(2026, 12, 24, 4, tzinfo=UTC)
+
+    assert Timeframe.H4.closed_until(eight + timedelta(seconds=2)) == eight
+    assert Timeframe.H4.closed_until(eight + timedelta(seconds=1)) == four
+
+
+def hours(*values: int) -> list[datetime]:
+    return [datetime(2026, 12, 24, value, tzinfo=UTC) for value in values]
+
+
+@pytest.mark.parametrize(
+    ("present", "missing"),
+    [
+        ([0, 1, 2, 3, 4, 5], []),
+        ([], [(0, 6)]),
+        ([2, 3], [(0, 2), (4, 6)]),
+        ([0, 3, 5], [(1, 3), (4, 5)]),
+    ],
+)
+def test_gaps(present: list[int], missing: list[tuple[int, int]]) -> None:
+    start, end = hours(0, 6)
+
+    gaps = find_gaps(hours(*present), Timeframe.H1, start, end)
+
+    assert gaps == [Gap(*hours(*pair)) for pair in missing]
+
+
+@pytest.mark.parametrize(
+    "present",
+    [hours(1, 1), hours(2, 1), hours(6), hours(7), [hours(1)[0] + timedelta(minutes=5)]],
+    ids=["repetida", "desorden", "al final", "posterior", "a deshora"],
+)
+def test_gaps_need_candles_in_order(present: list[datetime]) -> None:
+    start, end = hours(0, 6)
+
+    with pytest.raises(ValueError, match="2026-12-24"):
+        find_gaps(present, Timeframe.H1, start, end)
 
 
 def test_a_candle_without_movement_is_valid() -> None:

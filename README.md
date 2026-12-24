@@ -21,6 +21,14 @@ uv run alembic upgrade head    # crea o actualiza la base de datos
 uv run python -m atalayacoin   # http://127.0.0.1:8000/health
 ```
 
+Descargar 3 años de velas, o solo las nuevas si ya se descargaron. Se guardan en `data/candles`:
+
+```bash
+uv run python -m atalayacoin.download BTCUSDT ETHUSDT SOLUSDT --timeframe 4h
+```
+
+Temporalidades: `15m`, `1h`, `4h` y `1d`. En `gaps` aparecen los huecos que Binance tampoco tiene.
+
 ## Configurar
 
 El capital, el riesgo y lo demás se guardan en la base de datos. Sin capital ni valor máximo por

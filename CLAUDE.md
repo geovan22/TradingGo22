@@ -157,6 +157,7 @@ uv run ruff format --check .
 uv run mypy
 uv run alembic upgrade head  # migraciones
 uv run python -m atalayacoin # app en http://127.0.0.1:8000
+uv run python -m atalayacoin.download BTCUSDT --timeframe 4h # descargar velas
 ```
 
 ## Cómo trabajar en este repositorio
